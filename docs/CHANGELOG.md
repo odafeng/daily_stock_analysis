@@ -14,6 +14,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 <!-- 新条目格式：- [类型] 描述（类型取值：新功能/改进/修复/文档/测试/chore）-->
 <!-- 每条独立一行追加到本段末尾，无需分类标题，合并时冲突最小 -->
 
+- [新功能] 支持台湾股票 Yahoo Finance suffix 代码（`.TW` 上市 / `.TWO` 上柜），复用日股/韩股 YFinance 路径，含市场识别、报告 Prompt 台股语义、`XTAI`/`Asia/Taipei` 交易日历与 TAIEX 大盘指数。
+- [新功能] 新增 `REPORT_LANGUAGE=zh-Hant`（台湾繁体）报告输出语言：内容仍以简体生成（canonical），在通知、Markdown 报告、Bot 回复等输出边界以 OpenCC `s2twp` 转为台湾繁体；标签层复用简体标签经 OpenCC 转出，无需手工维护繁体词条。
+- [新功能] Web 前端新增执行期简转繁（`opencc-js`），将界面与报告显示文本转为台湾繁体（输入框/代码不转）。
+
 - [修复] 修复日股/韩股历史列表重建市场阶段摘要时将 non_trading 等结果阶段误传为 analysis_phase 导致列表查询失败的问题。
 - [新功能] 支持 SCHEDULE_TIMES 多时间定时推送，并让 Web/API/Desktop 长运行进程保存调度配置后热启停或重建 runtime scheduler。
 - [改进] Web 设置页以“定时任务”面板维护多时间定时推送、状态刷新和立即执行一次，不再向用户直接暴露 SCHEDULE_TIMES 等内部配置键。

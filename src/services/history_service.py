@@ -773,10 +773,12 @@ class HistoryService:
                 record_id=record_id
             )
 
+        from src.services.traditional_chinese import traditionalize_output
+
         if getattr(record, "report_type", None) == "market_review":
             markdown_report = self._extract_market_review_content(record, raw_result)
             if markdown_report:
-                return markdown_report
+                return traditionalize_output(markdown_report)
             logger.error(f"get_markdown_report: market review report is empty for {record_id}")
             raise MarkdownReportGenerationError(
                 f"market review report is empty for record {record_id}",
@@ -801,7 +803,7 @@ class HistoryService:
 
         # Generate Markdown report
         try:
-            return self._generate_single_stock_markdown(result, record)
+            return traditionalize_output(self._generate_single_stock_markdown(result, record))
         except Exception as e:
             logger.error(f"get_markdown_report: failed to generate markdown for {record_id}: {e}", exc_info=True)
             raise MarkdownReportGenerationError(

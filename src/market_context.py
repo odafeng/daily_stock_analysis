@@ -40,6 +40,9 @@ def detect_market(stock_code: Optional[str]) -> str:
         return "jp"
     if re.match(r'^\d{6}\.(KS|KQ)$', code):
         return "kr"
+    # Taiwan suffix-only symbols supported by Yahoo Finance (.TW listed / .TWO OTC).
+    if re.match(r'^\d{4,6}\.(TW|TWO)$', code):
+        return "tw"
 
     # US stocks: 1-5 uppercase letters (AAPL, TSLA, GOOGL)
     # Also handles suffixed forms like BRK.B
@@ -72,6 +75,10 @@ _MARKET_ROLES = {
     "kr": {
         "zh": "韩股",
         "en": "Korea stock",
+    },
+    "tw": {
+        "zh": "台股",
+        "en": "Taiwan stock",
     },
 }
 
@@ -124,6 +131,16 @@ _MARKET_GUIDELINES = {
         "en": (
             "- This analysis covers a **Korea stock** (KOSPI/KOSDAQ suffix `.KS` / `.KQ`).\n"
             "- Use Korea-market context: KRW FX, Bank of Korea policy, semiconductor/internet cycles, and local trading rules; do not apply China A-share concepts such as daily price-limit boards, Northbound flows, Dragon Tiger lists, or margin-financing narratives."
+        ),
+    },
+    "tw": {
+        "zh": (
+            "- 本次分析对象为 **台股**（台湾证券交易所/柜买中心上市股票，Yahoo Finance suffix 如 `.TW` / `.TWO`）。\n"
+            "- 请按台湾市场语境分析，关注新台币汇率、台湾央行政策、半导体/电子代工产业链与台股交易制度（现行涨跌幅 ±10%）；不要套用 A 股北向资金、龙虎榜、融资融券等 A 股专属概念。"
+        ),
+        "en": (
+            "- This analysis covers a **Taiwan stock** (TWSE/TPEx, Yahoo Finance suffix `.TW` / `.TWO`).\n"
+            "- Use Taiwan-market context: TWD FX, Taiwan central bank policy, semiconductor/electronics supply-chain cycles, and local trading rules (current ±10% daily limit); do not apply China A-share concepts such as Northbound flows, Dragon Tiger lists, or margin-financing narratives."
         ),
     },
 }

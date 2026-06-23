@@ -2335,7 +2335,7 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
     },
     "REPORT_LANGUAGE": {
         "title": "Report Language",
-        "description": "Default output language for reports and notification templates. Supported values: zh, en.",
+        "description": "Default output language for reports and notification templates. Supported values: zh (Simplified), zh-Hant (Traditional/Taiwan), en.",
         "category": "notification",
         "data_type": "string",
         "ui_control": "select",
@@ -2344,14 +2344,16 @@ _FIELD_DEFINITIONS: Dict[str, Dict[str, Any]] = {
         "is_editable": True,
         "default_value": "zh",
         "options": [
-            {"label": "Chinese", "value": "zh"},
+            {"label": "简体中文", "value": "zh"},
+            {"label": "繁體中文（台灣）", "value": "zh-Hant"},
             {"label": "English", "value": "en"},
         ],
-        "validation": {"enum": ["zh", "en"]},
+        "validation": {"enum": ["zh", "en", "zh-Hant"]},
         "display_order": 56,
         "help_key": "settings.notification.report_output",
         "examples": [
             "REPORT_LANGUAGE=zh",
+            "REPORT_LANGUAGE=zh-Hant",
             "REPORT_LANGUAGE=en",
         ],
         "docs": [

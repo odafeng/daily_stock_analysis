@@ -48,7 +48,9 @@ from src.report_language import (
     localize_operation_advice,
     localize_trend_prediction,
     normalize_report_language,
+    TRADITIONAL_REPORT_LANGUAGE,
 )
+from src.services.traditional_chinese import to_traditional
 from bot.models import BotMessage
 from src.utils.sanitize import sanitize_diagnostic_text
 from src.utils.data_processing import normalize_model_used
@@ -272,6 +274,23 @@ class NotificationService(
                 return normalize_report_language(language)
 
         return normalize_report_language(getattr(get_config(), "report_language", "zh"))
+
+    def _output_is_traditional(self) -> bool:
+        """True when the configured output language is Traditional Chinese."""
+        return normalize_report_language(
+            getattr(get_config(), "report_language", "zh")
+        ) == TRADITIONAL_REPORT_LANGUAGE
+
+    def to_output_language(self, text: str) -> str:
+        """Convert assembled message text to Traditional Chinese when configured.
+
+        Report content is generated in Simplified Chinese (canonical); this is the
+        single output boundary that localizes the final message to Traditional for
+        all push channels and the interactive context reply. No-op for zh/en.
+        """
+        if not text or not self._output_is_traditional():
+            return text
+        return to_traditional(text)
 
     def _get_labels(self, payload: Optional[Any] = None) -> Dict[str, str]:
         return get_report_labels(self._get_report_language(payload))
@@ -2223,6 +2242,10 @@ class NotificationService(
         Returns:
             Structured dispatch diagnostics.
         """
+        # Output boundary: localize Simplified report text to Traditional when
+        # REPORT_LANGUAGE=zh-Hant. Applied before image rendering / dedup / dispatch
+        # so every channel and the interactive context reply are Traditional.
+        content = self.to_output_language(content)
         context_success = self.send_to_context(content)
         if not self.should_broadcast_static_channels():
             if context_success:

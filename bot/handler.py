@@ -17,6 +17,16 @@ from bot.models import WebhookResponse
 from bot.dispatcher import get_dispatcher
 from bot.platforms import ALL_PLATFORMS
 
+
+def _localize_bot_text(text: str) -> str:
+    """Localize bot reply text to Traditional Chinese when REPORT_LANGUAGE=zh-Hant."""
+    try:
+        from src.services.traditional_chinese import traditionalize_output
+
+        return traditionalize_output(text)
+    except Exception:  # pragma: no cover - never let localization break replies
+        return text
+
 if TYPE_CHECKING:
     from bot.platforms.base import BotPlatform  # noqa: F401
 
@@ -130,6 +140,7 @@ def handle_webhook(
 
     # 格式化响应
     if response.text:
+        response.text = _localize_bot_text(response.text)
         webhook_response = platform.format_response(response, message)
         return webhook_response
 
@@ -199,6 +210,7 @@ async def handle_webhook_async(
     response = await dispatcher.dispatch_async(message)
 
     if response.text:
+        response.text = _localize_bot_text(response.text)
         webhook_response = platform.format_response(response, message)
         return webhook_response
 

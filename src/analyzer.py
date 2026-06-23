@@ -72,6 +72,7 @@ from src.report_language import (
     localize_chip_health,
     localize_confidence_level,
     normalize_report_language,
+    normalize_generation_language,
 )
 from src.schemas.decision_action import build_action_fields
 from src.schemas.report_schema import AnalysisReportSchema
@@ -2897,7 +2898,9 @@ class GeminiAnalyzer:
 
         code = context.get('code', 'Unknown')
         config = self._get_runtime_config()
-        report_language = normalize_report_language(getattr(config, "report_language", "zh"))
+        # Collapse zh-Hant -> zh for content generation; Traditional output is
+        # applied at the notification/API boundary via OpenCC (config-gated).
+        report_language = normalize_generation_language(getattr(config, "report_language", "zh"))
         system_prompt = self._get_analysis_system_prompt(report_language, stock_code=code)
         skill_instructions, default_skill_policy, use_legacy_default_prompt = self._get_skill_prompt_sections()
         
@@ -3788,7 +3791,7 @@ class GeminiAnalyzer:
         如果解析失败，尝试智能提取或返回默认结果
         """
         try:
-            report_language = normalize_report_language(
+            report_language = normalize_generation_language(
                 getattr(self._get_runtime_config(), "report_language", "zh")
             )
             # 清理响应文本：移除 markdown 代码块标记
@@ -3945,7 +3948,7 @@ class GeminiAnalyzer:
         name: str
     ) -> AnalysisResult:
         """从纯文本响应中尽可能提取分析信息"""
-        report_language = normalize_report_language(
+        report_language = normalize_generation_language(
             getattr(self._get_runtime_config(), "report_language", "zh")
         )
         # 尝试识别关键词来判断情绪

@@ -4,19 +4,31 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any, Dict, Optional
 
-SUPPORTED_REPORT_LANGUAGES = ("zh", "en")
+SUPPORTED_REPORT_LANGUAGES = ("zh", "en", "zh-Hant")
+
+# Canonical Traditional Chinese (Taiwan) report language code.
+TRADITIONAL_REPORT_LANGUAGE = "zh-Hant"
 
 _REPORT_LANGUAGE_ALIASES = {
     "zh-cn": "zh",
     "zh_cn": "zh",
     "zh-hans": "zh",
     "zh_hans": "zh",
-    "zh-tw": "zh",
-    "zh_tw": "zh",
     "cn": "zh",
     "chinese": "zh",
+    # Traditional Chinese (Taiwan). Note: zh-tw / zh_tw now map to Traditional,
+    # whereas they previously aliased to Simplified.
+    "zh-tw": "zh-Hant",
+    "zh_tw": "zh-Hant",
+    "zh-hant": "zh-Hant",
+    "zh_hant": "zh-Hant",
+    "zh-hant-tw": "zh-Hant",
+    "zh_hant_tw": "zh-Hant",
+    "zh-traditional": "zh-Hant",
+    "traditional": "zh-Hant",
     "english": "en",
     "en-us": "en",
     "en_us": "en",
@@ -472,6 +484,20 @@ def normalize_report_language(value: Optional[str], default: str = "zh") -> str:
     return default
 
 
+def normalize_generation_language(value: Optional[str], default: str = "zh") -> str:
+    """Normalize to a *generation* language: only ``zh`` (Simplified) or ``en``.
+
+    Traditional Chinese (``zh-Hant``) is an output-layer concern handled by
+    OpenCC conversion at the notification/API boundary. The analysis pipeline and
+    its hardcoded fallback strings are authored in Simplified Chinese, so content
+    generation collapses ``zh-Hant`` down to ``zh`` and the boundary converts the
+    final text to Traditional. This avoids leaking ``zh-Hant`` into language-keyed
+    lookups (which only have ``zh``/``en`` entries).
+    """
+    normalized = normalize_report_language(value, default=default)
+    return "en" if normalized == "en" else "zh"
+
+
 def is_supported_report_language_value(value: Optional[str]) -> bool:
     """Return whether the raw value is a supported language code or alias."""
     candidate = (value or "").strip().lower().replace(" ", "_")
@@ -480,30 +506,57 @@ def is_supported_report_language_value(value: Optional[str]) -> bool:
     return candidate in SUPPORTED_REPORT_LANGUAGES or candidate in _REPORT_LANGUAGE_ALIASES
 
 
+def _to_traditional(text: str) -> str:
+    """Convert Simplified text to Traditional (Taiwan); safe no-op on failure."""
+    from src.services.traditional_chinese import to_traditional
+
+    return to_traditional(text)
+
+
+def _localized_value(mapping: Dict[str, str], language: Optional[str]) -> str:
+    """Resolve a {'zh','en'} mapping for any supported language.
+
+    For ``zh-Hant`` there is no dedicated entry; we take the Simplified ``zh``
+    value and convert it to Traditional via OpenCC so labels stay in sync with
+    the Simplified source without a hand-maintained Traditional catalogue.
+    """
+    normalized = normalize_report_language(language)
+    if normalized == TRADITIONAL_REPORT_LANGUAGE:
+        return _to_traditional(mapping["zh"])
+    return mapping[normalized]
+
+
+@lru_cache(maxsize=8)
+def _traditional_labels() -> Dict[str, str]:
+    return {key: _to_traditional(value) for key, value in _REPORT_LABELS["zh"].items()}
+
+
 def get_report_labels(language: Optional[str]) -> Dict[str, str]:
     """Return UI copy for the selected report language."""
     normalized = normalize_report_language(language)
+    if normalized == TRADITIONAL_REPORT_LANGUAGE:
+        return _traditional_labels()
     return _REPORT_LABELS[normalized]
 
 
 def get_placeholder_text(language: Optional[str]) -> str:
     """Return placeholder text for missing localized content."""
-    return _PLACEHOLDER_BY_LANGUAGE[normalize_report_language(language)]
+    return _localized_value(_PLACEHOLDER_BY_LANGUAGE, language)
 
 
 def get_unknown_text(language: Optional[str]) -> str:
     """Return localized unknown text."""
-    return _UNKNOWN_BY_LANGUAGE[normalize_report_language(language)]
+    return _localized_value(_UNKNOWN_BY_LANGUAGE, language)
 
 
 def get_no_data_text(language: Optional[str]) -> str:
     """Return localized data unavailable text."""
-    return _NO_DATA_BY_LANGUAGE[normalize_report_language(language)]
+    return _localized_value(_NO_DATA_BY_LANGUAGE, language)
 
 
 def get_chip_unavailable_text(language: Optional[str]) -> str:
     """Return the localized one-line chip distribution fallback text."""
-    return _CHIP_UNAVAILABLE_BY_LANGUAGE[normalize_report_language(language)]
+    return _localized_value(_CHIP_UNAVAILABLE_BY_LANGUAGE, language)
 
 
 def _normalize_lookup_key(value: Any) -> str:
@@ -609,7 +662,13 @@ def _translate_from_map(
 
     canonical = _canonicalize_lookup_value(raw_text, canonical_map)
     if canonical:
+        if normalized_language == TRADITIONAL_REPORT_LANGUAGE:
+            return _to_traditional(translations[canonical]["zh"])
         return translations[canonical][normalized_language]
+    # Unrecognized value: for Traditional output, still convert the raw text so
+    # any Simplified content (e.g. a free-form label) is localized.
+    if normalized_language == TRADITIONAL_REPORT_LANGUAGE:
+        return _to_traditional(raw_text)
     return raw_text
 
 
@@ -800,7 +859,7 @@ def get_localized_stock_name(value: Any, code: Any, language: Optional[str]) -> 
     raw_text = str(value or "").strip()
     if not _is_placeholder_stock_name(raw_text, code):
         return raw_text
-    return _GENERIC_STOCK_NAME_BY_LANGUAGE[normalize_report_language(language)]
+    return _localized_value(_GENERIC_STOCK_NAME_BY_LANGUAGE, language)
 
 
 def get_sentiment_label(score: int, language: Optional[str]) -> str:
@@ -818,11 +877,16 @@ def get_sentiment_label(score: int, language: Optional[str]) -> str:
         return "Very Bearish"
 
     if score >= 80:
-        return "极度乐观"
-    if score >= 60:
-        return "乐观"
-    if score >= 40:
-        return "中性"
-    if score >= 20:
-        return "悲观"
-    return "极度悲观"
+        label = "极度乐观"
+    elif score >= 60:
+        label = "乐观"
+    elif score >= 40:
+        label = "中性"
+    elif score >= 20:
+        label = "悲观"
+    else:
+        label = "极度悲观"
+
+    if normalized == TRADITIONAL_REPORT_LANGUAGE:
+        return _to_traditional(label)
+    return label
